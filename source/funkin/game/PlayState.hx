@@ -108,17 +108,6 @@ class PlayState extends MusicBeatState
 	// and only go back into notePool after that, so a pooled note is never also still sitting in members
 	private var deadNotes:Array<Note> = [];
 
-	// timing probes: prints + shows spawn / note pass / input / draw cost once a second. flip to false to compile them out
-	static inline var NOTE_PROFILE:Bool = true;
-	private var profTxt:FlxText;
-	private var profClock:Float = 0;
-	private var profFrames:Int = 0;
-	private var profSpawned:Int = 0;
-	private var profSpawn:Float = 0;
-	private var profPass:Float = 0;
-	private var profKeys:Float = 0;
-	private var profDraw:Float = 0;
-
 	private var dueOpponentNotes:Array<Note> = [];
 	private var dueBotNotes:Array<Note> = [];
 	private var bestTapNotes:Array<Note> = [null, null, null, null];
@@ -642,8 +631,6 @@ class PlayState extends MusicBeatState
 		// never later than the hit window though, or very fast scroll speeds would spawn notes too late to hit early
 		var spawnTime:Float = Math.max((FlxG.height - 50 + NOTE_SPAWN_MARGIN) / scrollSpeed, Conductor.safeZoneOffset * 2);
 
-		var tSpawn:Float = NOTE_PROFILE ? haxe.Timer.stamp() : 0;
-
 		while (unspawnIdx < unspawnNotes.length)
 		{
 			var targetNote:QueuedNote = unspawnNotes[unspawnIdx];
@@ -654,16 +641,8 @@ class PlayState extends MusicBeatState
 			spawnQueuedNote(targetNote);
 			unspawnNotes[unspawnIdx] = null;
 			unspawnIdx++;
-			if (NOTE_PROFILE) profSpawned++;
 		}
 
-		var tPass:Float = 0;
-		var tAfter:Float = 0;
-		if (NOTE_PROFILE)
-		{
-			tPass = haxe.Timer.stamp();
-			profSpawn += tPass - tSpawn;
-		}
 
 		if (generatedMusic)
 		{
@@ -732,12 +711,6 @@ class PlayState extends MusicBeatState
 				notePool.push(deadNotes[i]);
 			deadNotes.resize(0);
 
-			if (NOTE_PROFILE)
-			{
-				tAfter = haxe.Timer.stamp();
-				profPass += tAfter - tPass;
-			}
-
 			if (dueOpponentNotes.length > 1)
 			{
 				dueOpponentNotes.sort(function(a:Note, b:Note):Int
@@ -759,65 +732,11 @@ class PlayState extends MusicBeatState
 		if (!inCutscene)
 			keyShit();
 
-		if (NOTE_PROFILE)
-		{
-			// opponent hits + bot/player input, everything after the note pass
-			if (tAfter > 0) profKeys += haxe.Timer.stamp() - tAfter;
-			updateNoteProfile(elapsed);
-		}
-
 		#if debug
 		if (FlxG.keys.justPressed.ONE)
 			endSong();
 		#end
 	}
-
-	override function draw():Void
-	{
-		if (NOTE_PROFILE)
-		{
-			var t:Float = haxe.Timer.stamp();
-			super.draw();
-			profDraw += haxe.Timer.stamp() - t;
-		}
-		else
-			super.draw();
-	}
-
-	private function updateNoteProfile(elapsed:Float):Void
-	{
-		if (profTxt == null)
-		{
-			profTxt = new FlxText(10, 120, 0, '', 14);
-			profTxt.color = 0xFF00FF00;
-			profTxt.scrollFactor.set();
-			profTxt.cameras = [camHUD];
-			add(profTxt);
-		}
-
-		profFrames++;
-		profClock += elapsed;
-		if (profClock < 1)
-			return;
-
-		var f:Float = profFrames;
-		var live:Int = notes.members.length;
-		var report:String = 'live notes: $live | spawned/s: $profSpawned | fps: ${Std.int(f / profClock)}\n'
-			+ 'ms/frame  spawn: ${fmtMs(profSpawn / f)}  pass: ${fmtMs(profPass / f)}  hits+input: ${fmtMs(profKeys / f)}  draw: ${fmtMs(profDraw / f)}';
-		profTxt.text = report;
-		trace(report);
-
-		profClock = 0;
-		profFrames = 0;
-		profSpawned = 0;
-		profSpawn = 0;
-		profPass = 0;
-		profKeys = 0;
-		profDraw = 0;
-	}
-
-	private inline function fmtMs(seconds:Float):String
-		return Std.string(Math.round(seconds * 100000) / 100);
 
 	override function stepHit()
 	{
@@ -1148,6 +1067,7 @@ class PlayState extends MusicBeatState
 	function startSong():Void
 	{
 		startingSong = false;
+		FlxG.sound.music.stop();
 
 		previousFrameTime = FlxG.game.ticks;
 		lastReportedPlayheadPosition = 0;
