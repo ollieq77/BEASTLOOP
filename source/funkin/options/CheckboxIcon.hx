@@ -10,9 +10,9 @@ class CheckboxIcon extends FlxSprite
 	// Starting offsets taken from the atlas pivots. If a state looks nudged, tweak it here.
 	static final OFFSETS:Map<String, Array<Float>> = [
 		'unchecked' => [0, 0],
-		'checking' => [0, 0],
-		'unchecking' => [0, 0],
-		'checked' => [0, 0]
+		'checking' => [64, 38],
+		'unchecking' => [54, 48],
+		'checked' => [16, 18]
 	];
 
 	static inline var BASE_SCALE:Float = 0.6;
@@ -23,11 +23,10 @@ class CheckboxIcon extends FlxSprite
 		frames = Paths.sparrow('menus/optionsmenu/checkboxanim');
 		antialiasing = true;
 
-		animation.addByPrefix('unchecked', 'checkbox0000', 24, false);
-		animation.addByPrefix('checking', 'checkbox anim0', 24, false);
-		animation.addByPrefix('unchecking', 'checkbox anim reverse', 24, false);
-		animation.addByPrefix('checked', 'checkbox finish', 24, false);
-
+		animation.addByPrefix('unchecked', 'checkbox0000', 32, false);
+		animation.addByPrefix('checking', 'checkbox anim0', 32, false);
+		animation.addByPrefix('unchecking', 'checkbox anim reverse', 32, false);
+		animation.addByPrefix('checked', 'checkbox finish', 32, false);
 		animation.finishCallback = function(name:String)
 		{
 			if (name == 'checking')
