@@ -1,0 +1,9 @@
+square
+left right
+left square right
+left down up right
+left down square up right
+left up right left2 down right2
+left up right square left2 down right2
+left down up right left2 down2 up2 right2
+left down up right square left2 down2 up2 right2

@@ -323,4 +323,7 @@ class Paths
 
     public static inline function week(id:String):String
         return Paths.data('weeks/$id.json');
+
+    public static inline function keyLayouts():String
+        return Paths.data('config/maniaLayouts.txt');
 }

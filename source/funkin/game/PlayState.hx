@@ -72,6 +72,9 @@ typedef QueuedNote = {
 
 class PlayState extends MusicBeatState
 {
+	public static var keyCount:Int = 5;
+	public static var keyLayout:KeyLayout;
+
 	public static var curStage:String = '';
 	public static var SONG:SwagSong;
 	public static var isStoryMode:Bool = false;
@@ -898,7 +901,7 @@ class PlayState extends MusicBeatState
 	public static function getStrumX(lane:Int, player:Int):Float
 	{
 	    var halfScreen = FlxG.width / 2;
-	    var groupWidth = Note.swagWidth * 4;
+	    var groupWidth = Note.swagWidth * keyCount;
 	    var startX = (halfScreen - groupWidth) / 2;
 
 		var offset = 0;
@@ -1003,6 +1006,8 @@ class PlayState extends MusicBeatState
 	function startCountdown():Void
 	{
 		inCutscene = false;
+
+		keyLayout = KeyLayout.load(keyCount);
 
 		generateStaticArrows(0);
 		generateStaticArrows(1);
@@ -1204,11 +1209,11 @@ class PlayState extends MusicBeatState
 				}
 
 				var daStrumTime:Float = songNotes[0];
-				var daNoteData:Int = Std.int(songNotes[1] % 4);
+				var daNoteData:Int = Std.int(songNotes[1] % keyCount);
 				var sustainLength:Float = songNotes[2];
 
 				var gottaHitNote:Bool = section.mustHitSection;
-				if (songNotes[1] > 3)
+				if (songNotes[1] > keyCount - 1)
 				{
 					gottaHitNote = !section.mustHitSection;
 				}
@@ -1232,118 +1237,127 @@ class PlayState extends MusicBeatState
 		generatedMusic = true;
 	}
 
-	// TODO: probably make this modular so we dont hardcode everything
-	private function setupNormalArrow(arrow:FlxSprite, direction:Int):Void
+	private function getReceptorDirection(laneName:String):String
 	{
-	    arrow.frames = Paths.sparrow('gameplay/NOTE_assets');
-
-	    arrow.animation.addByPrefix('green', 'arrowUP');
-	    arrow.animation.addByPrefix('blue', 'arrowDOWN');
-	    arrow.animation.addByPrefix('purple', 'arrowLEFT');
-	    arrow.animation.addByPrefix('red', 'arrowRIGHT');
-
-	    arrow.antialiasing = true;
-	    arrow.setGraphicSize(Std.int(arrow.width * 0.7));
-
-	    switch (direction)
-	    {
-	        case 0:
-	            arrow.animation.addByPrefix('static', 'arrowLEFT');
-	            arrow.animation.addByPrefix('pressed', 'left press', 24, false);
-	            arrow.animation.addByPrefix('confirm', 'left confirm', 24, false);
-
-	        case 1:
-	            arrow.animation.addByPrefix('static', 'arrowDOWN');
-	            arrow.animation.addByPrefix('pressed', 'down press', 24, false);
-	            arrow.animation.addByPrefix('confirm', 'down confirm', 24, false);
-
-	        case 2:
-	            arrow.animation.addByPrefix('static', 'arrowUP');
-	            arrow.animation.addByPrefix('pressed', 'up press', 24, false);
-	            arrow.animation.addByPrefix('confirm', 'up confirm', 24, false);
-
-	        case 3:
-	            arrow.animation.addByPrefix('static', 'arrowRIGHT');
-	            arrow.animation.addByPrefix('pressed', 'right press', 24, false);
-	            arrow.animation.addByPrefix('confirm', 'right confirm', 24, false);
-	    }
+		return switch (laneName)
+		{
+			case 'left', 'left2', 'rleft', 'rleft2': 'left';
+			case 'down', 'down2', 'rdown', 'rdown2': 'down';
+			case 'up', 'up2', 'rup', 'rup2': 'up';
+			case 'right', 'right2', 'rright', 'rright2': 'right';
+			case 'square', 'plus': 'space';
+			default: throw 'Unknown key layout lane: ' + laneName;
+		};
 	}
 
-	private function setupPixelArrow(arrow:FlxSprite, direction:Int):Void
+	private function setupNormalArrow(arrow:FlxSprite, laneName:String):Void
 	{
-	    arrow.loadGraphic(Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')), true, 17, 17);
+		var direction:String = getReceptorDirection(laneName);
 
-	    arrow.animation.add('green', [6]);
-	    arrow.animation.add('red', [7]);
-	    arrow.animation.add('blue', [5]);
-	    arrow.animation.add('purplel', [4]);
+		arrow.frames = Paths.sparrow('gameplay/NOTE_assets');
 
-	    arrow.setGraphicSize(Std.int(arrow.width * daPixelZoom));
-	    arrow.antialiasing = false;
+		arrow.animation.addByPrefix('green', 'arrowUP');
+		arrow.animation.addByPrefix('blue', 'arrowDOWN');
+		arrow.animation.addByPrefix('purple', 'arrowLEFT');
+		arrow.animation.addByPrefix('red', 'arrowRIGHT');
 
-	    switch (direction)
-	    {
-	        case 0:
-	            arrow.animation.add('static', [0]);
-	            arrow.animation.add('pressed', [4, 8], 12, false);
-	            arrow.animation.add('confirm', [12, 16], 24, false);
+		var prefix:String = switch (direction)
+		{
+			case 'left': 'left';
+			case 'down': 'down';
+			case 'up': 'up';
+			case 'right': 'right';
+			case 'space': 'SPACE';
+			default: throw 'Unknown receptor direction: ' + direction;
+		};
 
-	        case 1:
-	            arrow.animation.add('static', [1]);
-	            arrow.animation.add('pressed', [5, 9], 12, false);
-	            arrow.animation.add('confirm', [13, 17], 24, false);
+		if (direction == 'space')
+		{
+			arrow.animation.addByPrefix('static', 'arrowSPACE');
+			arrow.animation.addByPrefix('pressed', 'arrowSPACE', 24, false);
+			arrow.animation.addByPrefix('confirm', 'arrowSPACE', 24, false);
+		}
+		else
+		{
+			arrow.animation.addByPrefix('static', 'arrow' + prefix);
+			arrow.animation.addByPrefix('pressed', prefix + ' press', 24, false);
+			arrow.animation.addByPrefix('confirm', prefix + ' confirm', 24, false);
+		}
 
-	        case 2:
-	            arrow.animation.add('static', [2]);
-	            arrow.animation.add('pressed', [6, 10], 12, false);
-	            arrow.animation.add('confirm', [14, 18], 12, false);
+		arrow.antialiasing = true;
+		arrow.setGraphicSize(Std.int(arrow.width * 0.7));
+	}
 
-	        case 3:
-	            arrow.animation.add('static', [3]);
-	            arrow.animation.add('pressed', [7, 11], 12, false);
-	            arrow.animation.add('confirm', [15, 19], 24, false);
-	    }
+	private function setupPixelArrow(arrow:FlxSprite, laneName:String):Void
+	{
+		var direction:String = getReceptorDirection(laneName);
+
+		if (direction == 'space')
+			throw 'Pixel receptor graphics do not yet support the SPACE lane.';
+
+		var directionIndex:Int = switch (direction)
+		{
+			case 'left': 0;
+			case 'down': 1;
+			case 'up': 2;
+			case 'right': 3;
+			default: throw 'Unsupported pixel receptor direction: ' + direction;
+		};
+
+		arrow.loadGraphic(Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')), true, 17, 17);
+
+		arrow.animation.add('green', [6]);
+		arrow.animation.add('red', [7]);
+		arrow.animation.add('blue', [5]);
+		arrow.animation.add('purplel', [4]);
+
+		arrow.setGraphicSize(Std.int(arrow.width * daPixelZoom));
+		arrow.antialiasing = false;
+
+		arrow.animation.add('static', [directionIndex]);
+		arrow.animation.add('pressed', [directionIndex + 4, directionIndex + 8], 12, false);
+		arrow.animation.add('confirm', [directionIndex + 12, directionIndex + 16], 24, false);
 	}
 
 	private function generateStaticArrows(player:Int):Void
 	{
-	    for (i in 0...4)
-	    {
-	        var babyArrow:FlxSprite = new FlxSprite(0, strumLine.y);
-		
-	        if (isPixelStage)
-	            setupPixelArrow(babyArrow, i);
-	        else
-	            setupNormalArrow(babyArrow, i);
-		
-	        babyArrow.updateHitbox();
-	        babyArrow.scrollFactor.set();
-		
-	        babyArrow.y -= 10;
-	        babyArrow.alpha = 0;
-		
-	        FlxTween.tween(babyArrow, {
-	            y: babyArrow.y + 10,
-	            alpha: 1
-	        }, 1, {
-	            ease: FlxEase.circOut,
-	            startDelay: 0.5 + (0.2 * i)
-	        });
-		
-	        babyArrow.ID = i;
-		
-			if (player == 0)
-			    opponentStrums.add(babyArrow);
+		for (i in 0...keyCount)
+		{
+			var babyArrow:FlxSprite = new FlxSprite(0, strumLine.y);
+
+			var laneName:String = keyLayout.getLaneName(i);
+
+			if (isPixelStage)
+				setupPixelArrow(babyArrow, laneName);
 			else
-			    playerStrums.add(babyArrow);
+				setupNormalArrow(babyArrow, laneName);
+
+			babyArrow.updateHitbox();
+			babyArrow.scrollFactor.set();
+
+			babyArrow.y -= 10;
+			babyArrow.alpha = 0;
+
+			FlxTween.tween(babyArrow, {
+				y: babyArrow.y + 10,
+				alpha: 1
+			}, 1, {
+				ease: FlxEase.circOut,
+				startDelay: 0.5 + (0.2 * i)
+			});
+
+			babyArrow.ID = i;
+
+			if (player == 0)
+				opponentStrums.add(babyArrow);
+			else
+				playerStrums.add(babyArrow);
 
 			strumLineNotes.add(babyArrow);
-		
-	        babyArrow.animation.play('static');
 
+			babyArrow.animation.play('static');
 			babyArrow.x = getStrumX(i, player);
-
-	    }
+		}
 	}
 
 	function tweenCamIn():Void

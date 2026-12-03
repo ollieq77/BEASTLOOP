@@ -28,15 +28,23 @@ class Note extends FlxSprite
 
 	public var noteScore:Float = 1;
 
+	public var laneName(default, null):String;
+
 	public static var swagWidth:Float = 160 * 0.7;
 	public static var PURP_NOTE:Int = 0;
 	public static var GREEN_NOTE:Int = 2;
 	public static var BLUE_NOTE:Int = 1;
 	public static var RED_NOTE:Int = 3;
+	public static var keyLayout:KeyLayout;
 
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false)
 		{
 			super();
+
+			laneName = PlayState.keyLayout.getLaneName(noteData);
+
+			if (noteData < 0 || noteData >= PlayState.keyCount)
+    			throw 'Invalid note lane: $noteData';
 		
 			if (prevNote == null)
 				prevNote = this;
@@ -170,13 +178,15 @@ class Note extends FlxSprite
 		}
 	}
 
-		public function resetNote(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false):Void
+	public function resetNote(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false):Void
 	{
 		if (clipRect != null)
 		{
 			clipRect.put();
 			clipRect = null;
 		}
+
+		laneName = PlayState.keyLayout.getLaneName(noteData);
 
 		flipY = false;
 		alpha = 1;
