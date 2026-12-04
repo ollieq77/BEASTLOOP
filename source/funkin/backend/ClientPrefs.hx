@@ -10,7 +10,6 @@ class ClientPrefs
 	public static var sustainAnimations:Bool = false;
 	public static var downscroll:Bool = false;
 	public static var vanillaStrumOffset:Bool = false;
-	public static var sustainClipping:Bool = true;
 	public static var classicScoreTxt:Bool = false;
 	public static var ghostTapping:Bool = false;
 	public static var noteSplashes:Bool = false;
@@ -29,7 +28,6 @@ class ClientPrefs
 		FlxG.save.data.sustainAnimations = sustainAnimations;
 		FlxG.save.data.downscroll = downscroll;
 		FlxG.save.data.vanillaStrumOffset = vanillaStrumOffset;
-		FlxG.save.data.sustainClipping = sustainClipping;
 		FlxG.save.data.classicScoreTxt = classicScoreTxt;
 		FlxG.save.data.ghostTapping = ghostTapping;
 		FlxG.save.data.noteSplashes = noteSplashes;
@@ -55,7 +53,6 @@ class ClientPrefs
 		if (FlxG.save.data.sustainAnimations != null) { sustainAnimations = FlxG.save.data.sustainAnimations; loadedCount++; }
 		if (FlxG.save.data.downscroll != null) { downscroll = FlxG.save.data.downscroll; loadedCount++; }
 		if (FlxG.save.data.vanillaStrumOffset != null) { vanillaStrumOffset = FlxG.save.data.vanillaStrumOffset; loadedCount++; }
-		if (FlxG.save.data.sustainClipping != null) { sustainClipping = FlxG.save.data.sustainClipping; loadedCount++; }
 		if (FlxG.save.data.classicScoreTxt != null) { classicScoreTxt = FlxG.save.data.classicScoreTxt; loadedCount++; }
 		if (FlxG.save.data.ghostTapping != null) { ghostTapping = FlxG.save.data.ghostTapping; loadedCount++; }
 		if (FlxG.save.data.noteSplashes != null) { noteSplashes = FlxG.save.data.noteSplashes; loadedCount++; }
@@ -70,7 +67,7 @@ class ClientPrefs
 	static function getSummary():String
 	{
 		return 'botPlay=$botPlay, opponentNoteFlashes=$opponentNoteFlashes, sustainAnimations=$sustainAnimations, '
-			+ 'downscroll=$downscroll, vanillaStrumOffset=$vanillaStrumOffset, sustainClipping=$sustainClipping, '
+			+ 'downscroll=$downscroll, vanillaStrumOffset=$vanillaStrumOffset, '
 			+ 'classicScoreTxt=$classicScoreTxt, ghostTapping=$ghostTapping, noteSplashes=$noteSplashes';
 	}
 }

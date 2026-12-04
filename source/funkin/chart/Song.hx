@@ -21,6 +21,7 @@ typedef SwagSong =
 
     @:optional var stage:String;
 	@:optional var gfVersion:String;
+	@:optional var keyCount:Int;
 
     var player1:String;
     var player2:String;
@@ -41,6 +42,7 @@ class Song
 	public var player1:String = 'bf';
 	public var player2:String = 'dad';
 	public var gfVersion:String = 'gf';
+	public var keyCount:Int = 4;
 
 	public function new(song, notes, bpm, sections)
 	{

@@ -1,12 +1,10 @@
+
 package funkin.game;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
-import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.math.FlxMath;
 import flixel.math.FlxRect;
-import flixel.util.FlxColor;
-import polymod.format.ParseRules.TargetSignatureElement;
 import funkin.chart.Conductor;
 import funkin.backend.Paths;
 
@@ -35,41 +33,81 @@ class Note extends FlxSprite
 	public static var GREEN_NOTE:Int = 2;
 	public static var BLUE_NOTE:Int = 1;
 	public static var RED_NOTE:Int = 3;
-	public static var keyLayout:KeyLayout;
 
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false)
+	{
+		super();
+
+		if (noteData < 0 || noteData >= PlayState.keyCount)
+			throw 'Invalid note lane: $noteData';
+
+		laneName = PlayState.keyLayout.getLaneName(noteData);
+
+		if (prevNote == null)
+			prevNote = this;
+
+		this.prevNote = prevNote;
+		isSustainNote = sustainNote;
+
+		y -= 2000;
+		this.strumTime = strumTime;
+		this.noteData = noteData;
+
+		applyNoteVisuals();
+	}
+
+	// Normal atlas lane prefix.
+	private function getNotePrefix():String
+	{
+		if (laneName == null || laneName.length == 0)
+			throw 'Invalid note lane name';
+
+		return laneName;
+	}
+
+	// Original four-lane pixel graphics mapping.
+	private function getPixelNotePrefix():String
+	{
+		return switch (laneName)
 		{
-			super();
+			case 'left': 'purple';
+			case 'down': 'blue';
+			case 'up': 'green';
+			case 'right': 'red';
+			default: throw 'Unsupported pixel note lane: $laneName';
+		};
+	}
 
-			laneName = PlayState.keyLayout.getLaneName(noteData);
+	private function getScrollAnimation():String
+	{
+		return (PlayState.isPixelStage ? getPixelNotePrefix() : getNotePrefix()) + 'Scroll';
+	}
 
-			if (noteData < 0 || noteData >= PlayState.keyCount)
-    			throw 'Invalid note lane: $noteData';
-		
-			if (prevNote == null)
-				prevNote = this;
-		
-			this.prevNote = prevNote;
-			isSustainNote = sustainNote;
-	
-			// MAKE SURE ITS DEFINITELY OFF SCREEN?
-			y -= 2000;
-			this.strumTime = strumTime;
-			this.noteData = noteData;
-	
-			applyNoteVisuals();
-		}
+	private function getHoldEndAnimation():String
+	{
+		return (PlayState.isPixelStage ? getPixelNotePrefix() : getNotePrefix()) + 'holdend';
+	}
+
+	private function getHoldAnimation():String
+	{
+		return (PlayState.isPixelStage ? getPixelNotePrefix() : getNotePrefix()) + 'hold';
+	}
 
 	private function applyNoteVisuals():Void
 	{
+		// Important for pooled notes: remove animations from the previous use.
+		animation.destroyAnimations();
+
 		if (PlayState.isPixelStage)
 		{
-			loadGraphic(Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')), true, 17, 17);
+			// Pixel graphics only support the original four directions.
+			if (laneName != 'left' && laneName != 'down'
+				&& laneName != 'up' && laneName != 'right')
+			{
+				throw 'Pixel stages do not support the "$laneName" lane yet';
+			}
 
-			animation.add('greenScroll', [6]);
-			animation.add('redScroll', [7]);
-			animation.add('blueScroll', [5]);
-			animation.add('purpleScroll', [4]);
+			var pixelPrefix:String = getPixelNotePrefix();
 
 			if (isSustainNote)
 			{
@@ -85,94 +123,63 @@ class Note extends FlxSprite
 				animation.add('redhold', [3]);
 				animation.add('bluehold', [1]);
 			}
+			else
+			{
+				loadGraphic(Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')), true, 17, 17);
 
-			setGraphicSize(Std.int(width * PlayState.daPixelZoom));
+				animation.add('greenScroll', [6]);
+				animation.add('redScroll', [7]);
+				animation.add('blueScroll', [5]);
+				animation.add('purpleScroll', [4]);
+			}
+
+			setGraphicSize(Std.int(width * PlayState.daPixelZoom * PlayState.getManiaScale()));
 			updateHitbox();
 		}
 		else
 		{
 			frames = Paths.sparrow('gameplay/NOTE_assets');
 
+			var prefix:String = getNotePrefix();
+
 			if (isSustainNote)
 			{
-				switch (noteData)
-				{
-					case 0:
-						animation.addByPrefix('purpleholdend', 'pruple end hold');
-						animation.addByPrefix('purplehold', 'purple hold piece');
-					case 1:
-						animation.addByPrefix('blueholdend', 'blue hold end');
-						animation.addByPrefix('bluehold', 'blue hold piece');
-					case 2:
-						animation.addByPrefix('greenholdend', 'green hold end');
-						animation.addByPrefix('greenhold', 'green hold piece');
-					case 3:
-						animation.addByPrefix('redholdend', 'red hold end');
-						animation.addByPrefix('redhold', 'red hold piece');
-				}
+				animation.addByPrefix(prefix + 'holdend', prefix + ' hold end');
+				animation.addByPrefix(prefix + 'hold', prefix + ' hold');
 			}
 			else
 			{
-				switch (noteData)
-				{
-					case 0: animation.addByPrefix('purpleScroll', 'purple0');
-					case 1: animation.addByPrefix('blueScroll', 'blue0');
-					case 2: animation.addByPrefix('greenScroll', 'green0');
-					case 3: animation.addByPrefix('redScroll', 'red0');
-				}
+				animation.addByPrefix(prefix + 'Scroll', prefix + '0');
 			}
 
-			setGraphicSize(Std.int(width * 0.7));
+			setGraphicSize(Std.int(width * 0.7 * PlayState.getManiaScale()));
 			updateHitbox();
 			antialiasing = true;
 		}
 
+		// Play the appropriate animation.
 		if (!isSustainNote)
-		{
-			switch (noteData)
-			{
-				case 0: animation.play('purpleScroll');
-				case 1: animation.play('blueScroll');
-				case 2: animation.play('greenScroll');
-				case 3: animation.play('redScroll');
-			}
-		}
+			animation.play(getScrollAnimation());
 
 		if (isSustainNote && prevNote != null)
 		{
 			alpha = 0.6;
 
-			switch (noteData)
-			{
-				case 2:
-					animation.play('greenholdend');
-				case 3:
-					animation.play('redholdend');
-				case 1:
-					animation.play('blueholdend');
-				case 0:
-					animation.play('purpleholdend');
-			}
+			animation.play(getHoldEndAnimation());
 
 			updateHitbox();
-			if (PlayState.isPixelStage) x += 30;
+
+			if (PlayState.isPixelStage)
+				x += 30;
 
 			if (prevNote.isSustainNote)
 			{
-				switch (prevNote.noteData)
-				{
-					case 2:
-						prevNote.animation.play('greenhold');
-					case 3:
-						prevNote.animation.play('redhold');
-					case 1:
-						prevNote.animation.play('bluehold');
-					case 0:
-						prevNote.animation.play('purplehold');
-				}
+				prevNote.animation.play(prevNote.getHoldAnimation());
 
 				prevNote.offset.y = -19;
-				prevNote.scale.y *= ((strumTime - prevNote.strumTime) / 100 * 0.75) * FlxMath.roundDecimal(PlayState.SONG.speed, 2);
+				prevNote.scale.y *= ((strumTime - prevNote.strumTime) / 100 * 0.75)
+					* FlxMath.roundDecimal(PlayState.SONG.speed, 2);
+
 				prevNote.updateHitbox();
 			}
 		}
@@ -185,6 +192,9 @@ class Note extends FlxSprite
 			clipRect.put();
 			clipRect = null;
 		}
+
+		if (noteData < 0 || noteData >= PlayState.keyCount)
+			throw 'Invalid note lane: $noteData';
 
 		laneName = PlayState.keyLayout.getLaneName(noteData);
 
@@ -207,7 +217,6 @@ class Note extends FlxSprite
 		this.strumTime = strumTime;
 		this.noteData = noteData;
 
-		// Re-apply graphics/animations/sustain sizing cleanly
 		applyNoteVisuals();
 	}
 
@@ -219,9 +228,7 @@ class Note extends FlxSprite
 		var scrollFactor:Float = getScrollFactor(strumLineY, upY, downY);
 
 		if (animation.curAnim != null && animation.curAnim.name.endsWith('holdend'))
-		{
 			flipY = scrollFactor >= 0.5;
-		}
 	}
 
 	override function update(elapsed:Float)
@@ -230,21 +237,20 @@ class Note extends FlxSprite
 		updateTiming();
 	}
 
-	// the hit-window / late logic. PlayState calls this from its single note pass and keeps notes inactive, so
-	// the group never runs the full FlxSprite.update on thousands of single-frame notes every frame.
-	// (the opponent branch no longer sets wasGoodHit here: PlayState's due list is what hits those notes)
+	// PlayState handles note timing in its single note pass.
 	public function updateTiming():Void
 	{
 		if (mustPress)
 		{
-			// The * 0.5 us so that its easier to hit them too late, instead of too early
 			if (strumTime > Conductor.songPosition - Conductor.safeZoneOffset
 				&& strumTime < Conductor.songPosition + (Conductor.safeZoneOffset * 0.5))
 			{
 				canBeHit = true;
 			}
 			else
+			{
 				canBeHit = false;
+			}
 
 			if (strumTime < Conductor.songPosition - Conductor.safeZoneOffset)
 				tooLate = true;
@@ -254,22 +260,19 @@ class Note extends FlxSprite
 			canBeHit = false;
 		}
 
-		if (tooLate)
-		{
-			if (alpha > 0.3)
-				alpha = 0.3;
-		}
+		if (tooLate && alpha > 0.3)
+			alpha = 0.3;
 	}
 
 	@:noCompletion
 	override function set_clipRect(rect:FlxRect):FlxRect
 	{
-	    clipRect = rect;
+		clipRect = rect;
 
-	    if (frames != null)
-	        frame = frames.frames[animation.frameIndex];
+		if (frames != null)
+			frame = frames.frames[animation.frameIndex];
 
-	    return rect;
+		return rect;
 	}
 
 	public function getScrollFactor(strumLineY:Float, upY:Float = 50, downY:Float = -1):Float
@@ -278,37 +281,38 @@ class Note extends FlxSprite
 		return FlxMath.bound((strumLineY - upY) / (resolvedDownY - upY), 0, 1);
 	}
 
-	public function clipToStrumLine(strumLineY:Float, upY:Float = 50, downY:Float = -1)
+	public function clipToStrumLine(strumLineY:Float, upY:Float = 50, downY:Float = -1):Void
 	{
 		if (!isSustainNote || frame == null)
 			return;
-	
+
 		var scrollFactor:Float = getScrollFactor(strumLineY, upY, downY);
 		updateSustainFlip(strumLineY, upY, downY);
-		var center:Float = strumLineY + Note.swagWidth / 2;
-	
+
+		var center:Float = strumLineY + width / 2;
+
 		if (wasGoodHit || (prevNote.wasGoodHit && !canBeHit))
 		{
 			var upPassed:Bool = y + offset.y * scale.y <= center;
 			var downPassed:Bool = y - offset.y * scale.y + height >= center;
-		
+
 			if (FlxMath.lerp(upPassed ? 1 : 0, downPassed ? 1 : 0, scrollFactor) > 0)
 			{
 				var swagRect:FlxRect = clipRect;
-			
+
 				if (swagRect == null)
 					swagRect = new FlxRect(0, 0, frameWidth, frameHeight);
-			
+
 				var upClipY:Float = (center - y) / scale.y;
 				var upClipHeight:Float = (height / scale.y) - upClipY;
-	
+
 				var downClipHeight:Float = (center - y) / scale.y;
 				var downClipY:Float = frameHeight - downClipHeight;
-	
+
 				swagRect.width = FlxMath.lerp(width / scale.x, frameWidth, scrollFactor);
 				swagRect.y = FlxMath.lerp(upClipY, downClipY, scrollFactor);
 				swagRect.height = FlxMath.lerp(upClipHeight, downClipHeight, scrollFactor);
-	
+
 				clipRect = swagRect;
 			}
 		}

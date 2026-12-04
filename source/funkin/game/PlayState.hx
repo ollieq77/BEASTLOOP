@@ -72,7 +72,7 @@ typedef QueuedNote = {
 
 class PlayState extends MusicBeatState
 {
-	public static var keyCount:Int = 5;
+	public static var keyCount:Int = 4;
 	public static var keyLayout:KeyLayout;
 
 	public static var curStage:String = '';
@@ -114,7 +114,21 @@ class PlayState extends MusicBeatState
 	private var dueOpponentNotes:Array<Note> = [];
 	private var dueBotNotes:Array<Note> = [];
 	private var bestTapNotes:Array<Note> = [null, null, null, null];
-	private static final NOTE_DIRECTIONS:Array<String> = ["LEFT", "DOWN", "UP", "RIGHT"];
+	public static final NOTE_DIRECTIONS:Array<String> = ["LEFT", "DOWN", "UP", "RIGHT"];
+
+	public static var maniaAnims:Array<String> = [];
+
+	private static final MANIA_SCALE_SUBTRACTIONS:Array<Float> = [
+    	0.0,  // 1K
+    	0.0,  // 2K
+    	0.0,  // 3K
+    	0.0,  // 4K
+    	0.06, // 5K
+    	0.12, // 6K
+    	0.32, // 7K
+    	0.36, // 8K
+    	0.40, // 9K
+	];
 
 	var previousStrumAnimations:haxe.ds.ObjectMap<FlxSprite, String> = new haxe.ds.ObjectMap();
 
@@ -128,6 +142,8 @@ class PlayState extends MusicBeatState
 	var strumLineNotes:FlxTypedGroup<FlxSprite>;
 	var playerStrums:FlxTypedGroup<FlxSprite>;
 	var opponentStrums:FlxTypedGroup<FlxSprite>;
+
+	var previousBotPlay = ClientPrefs.botPlay;
 
 	public var grpNoteSplashes:FlxTypedGroup<NoteSplash>;
 
@@ -234,6 +250,12 @@ class PlayState extends MusicBeatState
 
 		Conductor.changeBPM(SONG.bpm);
 
+		keyCount = SONG.keyCount;
+
+		if(keyCount != 4) {
+			ClientPrefs.botPlay = true;
+		}
+
 		// store song name temporarily
 
 		var song = SONG.song.toLowerCase();
@@ -278,6 +300,8 @@ class PlayState extends MusicBeatState
 		        songScript.api.setCameras(camGame, camHUD);
 		    }
 		}
+
+		maniaAnims = ManiaAnims.load(keyCount);
 
 		var gfVersion = SONG.gfVersion != null && SONG.gfVersion.length > 0 ? SONG.gfVersion : stage.gfVersion;
 
@@ -679,9 +703,6 @@ class PlayState extends MusicBeatState
 				var offset:Float = (songPos - daNote.strumTime) * scrollSpeed;
 				daNote.y = baseStrumY + FlxMath.lerp(-offset, offset, scrollFactor);
 
-				if (ClientPrefs.sustainClipping && daNote.isSustainNote)
-					daNote.clipToStrumLine(baseStrumY, upY, downY);
-
 				// Off-screen check flips with scroll direction:
 				// upscroll exits past top (y < -height); downscroll exits past bottom (y > FlxG.height)
 				var passedTop:Bool = daNote.y < -daNote.height;
@@ -900,17 +921,28 @@ class PlayState extends MusicBeatState
 
 	public static function getStrumX(lane:Int, player:Int):Float
 	{
-	    var halfScreen = FlxG.width / 2;
-	    var groupWidth = Note.swagWidth * keyCount;
-	    var startX = (halfScreen - groupWidth) / 2;
-
-		var offset = 0;
-
-		if (ClientPrefs.vanillaStrumOffset) {
-			offset = -50;
-		}
+	    var halfScreen:Float = FlxG.width / 2;
+	    var strumSpacing:Float = Note.swagWidth * getManiaScale();
 	
-	    return startX + (Note.swagWidth * lane) + (halfScreen * player) + offset;
+	    var groupWidth:Float = strumSpacing * keyCount;
+	    var startX:Float = (halfScreen - groupWidth) / 2;
+	
+	    var offset:Float = ClientPrefs.vanillaStrumOffset ? -50 : 0;
+	
+	    return startX
+	        + (strumSpacing * lane)
+	        + (halfScreen * player)
+	        + offset;
+	}
+
+	public static function getManiaScale():Float
+	{
+	    var index:Int = keyCount - 1;
+	
+	    if (index < 0 || index >= MANIA_SCALE_SUBTRACTIONS.length)
+	        throw 'Unsupported mania key count: $keyCount';
+	
+	    return 1.0 - MANIA_SCALE_SUBTRACTIONS[index];
 	}
 
 	// Runs a hook on the stage script, then the song script (the song is more specific, so it gets the last word).
@@ -1252,71 +1284,63 @@ class PlayState extends MusicBeatState
 
 	private function setupNormalArrow(arrow:FlxSprite, laneName:String):Void
 	{
-		var direction:String = getReceptorDirection(laneName);
+		var noteScale:Float = 0.7 * getManiaScale();
+	    arrow.frames = Paths.sparrow('gameplay/NOTE_assets');
 
-		arrow.frames = Paths.sparrow('gameplay/NOTE_assets');
+	    var direction:String = getReceptorDirection(laneName);
 
-		arrow.animation.addByPrefix('green', 'arrowUP');
-		arrow.animation.addByPrefix('blue', 'arrowDOWN');
-		arrow.animation.addByPrefix('purple', 'arrowLEFT');
-		arrow.animation.addByPrefix('red', 'arrowRIGHT');
+	    // The ...2 variants don't have their own static frames
+	    // in the atlas, so use their base direction's static frame.
+	    var staticPrefix:String = switch (laneName)
+	    {
+	        case 'left2': 'left';
+	        case 'down2': 'down';
+	        case 'up2': 'up';
+	        case 'right2': 'right';
 
-		var prefix:String = switch (direction)
-		{
-			case 'left': 'left';
-			case 'down': 'down';
-			case 'up': 'up';
-			case 'right': 'right';
-			case 'space': 'SPACE';
-			default: throw 'Unknown receptor direction: ' + direction;
-		};
+	        case 'rleft2': 'rleft';
+	        case 'rdown2': 'rdown';
+	        case 'rup2': 'rup';
+	        case 'rright2': 'rright';
 
-		if (direction == 'space')
-		{
-			arrow.animation.addByPrefix('static', 'arrowSPACE');
-			arrow.animation.addByPrefix('pressed', 'arrowSPACE', 24, false);
-			arrow.animation.addByPrefix('confirm', 'arrowSPACE', 24, false);
-		}
-		else
-		{
-			arrow.animation.addByPrefix('static', 'arrow' + prefix);
-			arrow.animation.addByPrefix('pressed', prefix + ' press', 24, false);
-			arrow.animation.addByPrefix('confirm', prefix + ' confirm', 24, false);
-		}
+	        default: laneName;
+	    };
 
-		arrow.antialiasing = true;
-		arrow.setGraphicSize(Std.int(arrow.width * 0.7));
+	    // Static receptor.
+	    arrow.animation.addByPrefix('static', staticPrefix + ' static');
+
+	    // Press and confirm use the actual lane's graphics.
+	    arrow.animation.addByPrefix('pressed', laneName + ' press', 24, false);
+	    arrow.animation.addByPrefix('confirm', laneName + ' confirm', 24, false);
+
+	    arrow.antialiasing = true;
+	    arrow.setGraphicSize(Std.int(arrow.width * noteScale));
 	}
 
 	private function setupPixelArrow(arrow:FlxSprite, laneName:String):Void
 	{
-		var direction:String = getReceptorDirection(laneName);
+	    var directionIndex:Int = switch (laneName)
+	    {
+	        case 'left': 0;
+	        case 'down': 1;
+	        case 'up': 2;
+	        case 'right': 3;
+	        default: throw 'Pixel receptor graphics do not support "$laneName".';
+	    };
 
-		if (direction == 'space')
-			throw 'Pixel receptor graphics do not yet support the SPACE lane.';
+	    arrow.loadGraphic(
+	        Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')),
+	        true,
+	        17,
+	        17
+	    );
 
-		var directionIndex:Int = switch (direction)
-		{
-			case 'left': 0;
-			case 'down': 1;
-			case 'up': 2;
-			case 'right': 3;
-			default: throw 'Unsupported pixel receptor direction: ' + direction;
-		};
+	    arrow.setGraphicSize(Std.int(arrow.width * daPixelZoom * getManiaScale()));
+	    arrow.antialiasing = false;
 
-		arrow.loadGraphic(Paths.graphic(Paths.image('weeb/pixelUI/arrows-pixels')), true, 17, 17);
-
-		arrow.animation.add('green', [6]);
-		arrow.animation.add('red', [7]);
-		arrow.animation.add('blue', [5]);
-		arrow.animation.add('purplel', [4]);
-
-		arrow.setGraphicSize(Std.int(arrow.width * daPixelZoom));
-		arrow.antialiasing = false;
-
-		arrow.animation.add('static', [directionIndex]);
-		arrow.animation.add('pressed', [directionIndex + 4, directionIndex + 8], 12, false);
-		arrow.animation.add('confirm', [directionIndex + 12, directionIndex + 16], 24, false);
+	    arrow.animation.add('static', [directionIndex]);
+	    arrow.animation.add('pressed', [directionIndex + 4, directionIndex + 8], 12, false);
+	    arrow.animation.add('confirm', [directionIndex + 12, directionIndex + 16], 24, false);
 	}
 
 	private function generateStaticArrows(player:Int):Void
@@ -1984,6 +2008,7 @@ private function popUpScore(strumtime:Float, note:Note):Void
 
 	override public function destroy():Void
 	{
+		ClientPrefs.botPlay = previousBotPlay;
 		clearNotePool();
 		super.destroy();
 	}
@@ -2075,9 +2100,8 @@ private function popUpScore(strumtime:Float, note:Note):Void
 			
 			if (!note.isSustainNote || ClientPrefs.sustainAnimations)
 			{
-			
-			    if (note.noteData >= 0 && note.noteData < NOTE_DIRECTIONS.length)
-			        boyfriend.playAnim('sing${NOTE_DIRECTIONS[note.noteData]}', true);
+			    if (note.noteData >= 0 && note.noteData < maniaAnims.length)
+			        boyfriend.playAnim(maniaAnims[note.noteData], true);
 			    else if (boyfriend.animation.getByName('hey') != null)
 			        boyfriend.playAnim('hey', true);
 			}
@@ -2119,12 +2143,12 @@ private function popUpScore(strumtime:Float, note:Note):Void
 
 			if (!note.isSustainNote || ClientPrefs.sustainAnimations)
 			{
-				var direction:Int = Std.int(Math.abs(note.noteData));
-
-				if (direction >= 0 && direction < NOTE_DIRECTIONS.length)
-					dad.playAnim('sing${NOTE_DIRECTIONS[direction]}$altAnim', true);
-				else if (dad.animation.getByName('hey') != null)
-					dad.playAnim('hey', true);
+			    var direction:Int = Std.int(Math.abs(note.noteData));
+			
+			    if (direction >= 0 && direction < maniaAnims.length)
+			        dad.playAnim(maniaAnims[direction] + altAnim, true);
+			    else if (dad.animation.getByName('hey') != null)
+			        dad.playAnim('hey', true);
 			}
 
 			if (ClientPrefs.opponentNoteFlashes)

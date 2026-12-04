@@ -62,7 +62,6 @@ class OptionsMenu extends MusicBeatState
 
         register("VISUALS", new Option("Opponent Note Flashes", "opponentNoteFlashes"));
         register("VISUALS", new Option("Vanilla Strum Offset", "vanillaStrumOffset"));
-        register("VISUALS", new Option("Sustain Clipping", "sustainClipping"));
         register("VISUALS", new Option("Classic Score Text", "classicScoreTxt"));
         register("VISUALS", new Option("Note Splashes", "noteSplashes"));
         register("VISUALS", new Option("Sustain Animations", "sustainAnimations"));

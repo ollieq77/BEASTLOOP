@@ -1,0 +1,9 @@
+singUP
+singLEFT singRIGHT
+singLEFT singUP singRIGHT
+singLEFT singDOWN singUP singRIGHT
+singLEFT singDOWN singUP singUP singRIGHT
+singLEFT singUP singRIGHT singLEFT singDOWN singRIGHT
+singLEFT singUP singRIGHT singUP singLEFT singDOWN singRIGHT
+singLEFT singDOWN singUP singRIGHT singLEFT singDOWN singUP singRIGHT
+singLEFT singDOWN singUP singRIGHT singUP singLEFT singDOWN singUP singRIGHT
