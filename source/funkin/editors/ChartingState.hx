@@ -35,6 +35,7 @@ import funkin.backend.MusicBeatState;
 import funkin.backend.Paths;
 import funkin.game.CharacterLoader;
 import funkin.game.HealthIcon;
+import funkin.game.KeyLayout;
 import funkin.game.Note;
 import funkin.game.PlayState;
 
@@ -66,6 +67,14 @@ class ChartingState extends MusicBeatState
 	var curRenderedSustains:FlxTypedGroup<FlxSprite>;
 
 	var gridBG:FlxSprite;
+	var gridDivider:FlxSprite;
+
+	/**
+	 * Notes whose lane no longer exists after lowering the key count are parked at
+	 * HIDDEN_NOTE_BASE + side * 100 + lane. They stay in the json, the editor hides
+	 * them, and raising the key count again brings them back.
+	 **/
+	static inline var HIDDEN_NOTE_BASE:Int = 1000;
 
 	var _song:SwagSong;
 	/*
@@ -82,6 +91,8 @@ class ChartingState extends MusicBeatState
 
 	var editorPanel:VBox;
 	var editorTabs:TabView;
+
+	var keyCountInput:TextField;
 
 	var sectionLengthInput:TextField;
 	var sectionBpmInput:TextField;
@@ -128,8 +139,9 @@ class ChartingState extends MusicBeatState
 		leftIcon.setPosition(0, -100);
 		rightIcon.setPosition(gridBG.width / 2, -100);
 
-		var gridBlackLine:FlxSprite = new FlxSprite(gridBG.x + gridBG.width / 2).makeGraphic(2, Std.int(gridBG.height), FlxColor.BLACK);
-		add(gridBlackLine);
+		// size and position get set by rebuildGridSprites once we know the key count
+		gridDivider = new FlxSprite(gridBG.x + gridBG.width / 2).makeGraphic(2, Std.int(gridBG.height), FlxColor.BLACK);
+		add(gridDivider);
 
 		curRenderedNotes = new FlxTypedGroup<Note>();
 		curRenderedSustains = new FlxTypedGroup<FlxSprite>();
@@ -150,9 +162,17 @@ class ChartingState extends MusicBeatState
 				stage: 'stage',
 				sectionLengths: [],
 				speed: 1,
+				keyCount: 4,
 				validScore: false
 			};
 		}
+
+		if (_song.keyCount == null || _song.keyCount < 1)
+			_song.keyCount = 4;
+
+		PlayState.keyCount = _song.keyCount;
+		PlayState.keyLayout = KeyLayout.load(_song.keyCount);
+		rebuildGridSprites();
 
 		FlxG.mouse.visible = true;
 
@@ -326,22 +346,115 @@ class ChartingState extends MusicBeatState
 
 	function updateGridZoom():Void
 	{
+	    rebuildGridSprites();
+	    updateGrid();
+	}
+
+	/** both sides of the grid, so 4K is 8 columns */
+	function laneCount():Int
+	{
+	    return _song.keyCount * 2;
+	}
+
+	/**
+	 * Resizes everything that depends on the grid size (key count and zoom):
+	 * the grid itself, the divider down the middle, the opponent icon, the strumline.
+	 **/
+	function rebuildGridSprites():Void
+	{
+	    var gridWidth:Int = GRID_SIZE * laneCount();
 	    var gridHeight:Int = GRID_SIZE * 16 * gridZoom;
-	
+
 	    var newGrid = FlxGridOverlay.create(
 	        GRID_SIZE,
 	        GRID_SIZE,
-	        GRID_SIZE * 8,
+	        gridWidth,
 	        gridHeight
 	    );
-		
+
 	    gridBG.loadGraphic(newGrid.graphic);
 	    gridBG.updateHitbox();
-		
-	    dummyArrow.setGraphicSize(GRID_SIZE, GRID_SIZE);
-	    dummyArrow.updateHitbox();
-		
+
+	    // the divider has to be as tall as the zoomed grid, not just the first 16 steps
+	    gridDivider.makeGraphic(2, gridHeight, FlxColor.BLACK);
+	    gridDivider.setPosition(gridBG.x + gridBG.width / 2, gridBG.y);
+
+	    rightIcon.x = gridBG.x + gridBG.width / 2;
+
+	    if (strumLine != null)
+	        strumLine.makeGraphic(Std.int(gridBG.width), 4);
+
+	    if (dummyArrow != null)
+	    {
+	        dummyArrow.setGraphicSize(GRID_SIZE, GRID_SIZE);
+	        dummyArrow.updateHitbox();
+	    }
+	}
+
+	/**
+	 * Changes the key count of the song. Notes keep their side (player / opponent):
+	 * lanes that still exist are moved to their new index, lanes that don't exist
+	 * anymore get parked (see HIDDEN_NOTE_BASE) instead of being deleted.
+	 **/
+	function setKeyCount(newKeyCount:Int):Void
+	{
+	    var oldKeyCount:Int = _song.keyCount;
+
+	    if (newKeyCount == oldKeyCount)
+	        return;
+
+	    var layout:KeyLayout = null;
+
+	    try
+	    {
+	        layout = KeyLayout.load(newKeyCount);
+	    }
+	    catch (e:Dynamic)
+	    {
+	        trace('cant switch to ' + newKeyCount + 'K: ' + e);
+	        keyCountInput.text = Std.string(oldKeyCount);
+	        return;
+	    }
+
+	    for (section in _song.notes)
+	    {
+	        for (note in section.sectionNotes)
+	        {
+	            var data:Int = Std.int(note[1]);
+	            var side:Int = 0;
+	            var lane:Int = 0;
+
+	            if (data >= HIDDEN_NOTE_BASE)
+	            {
+	                // already parked, work out where it came from
+	                side = Std.int((data - HIDDEN_NOTE_BASE) / 100);
+	                lane = (data - HIDDEN_NOTE_BASE) % 100;
+	            }
+	            else if (data >= 0 && data < oldKeyCount * 2)
+	            {
+	                side = data >= oldKeyCount ? 1 : 0;
+	                lane = data % oldKeyCount;
+	            }
+	            else
+	                continue; // not something we understand, leave it alone
+
+	            note[1] = lane < newKeyCount
+	                ? lane + side * newKeyCount
+	                : HIDDEN_NOTE_BASE + side * 100 + lane;
+	        }
+	    }
+
+	    _song.keyCount = newKeyCount;
+	    PlayState.keyCount = newKeyCount;
+	    PlayState.keyLayout = layout;
+
+	    curSelectedNote = null;
+
+	    rebuildGridSprites();
 	    updateGrid();
+	    updateNoteUI();
+
+	    autosaveSong();
 	}
 
 	function createEditorUI():Void
@@ -439,6 +552,25 @@ class ChartingState extends MusicBeatState
 	        _song.speed = value;
 	    };
 	    tab.addComponent(speedInput);
+
+	    var keyCountLabel = new Label();
+	    keyCountLabel.text = "Key Count";
+	    tab.addComponent(keyCountLabel);
+
+	    keyCountInput = new TextField();
+	    keyCountInput.text = Std.string(_song.keyCount);
+	    keyCountInput.width = 100;
+	    keyCountInput.onChange = function(_)
+	    {
+	        var value = Std.parseInt(keyCountInput.text);
+
+	        // 1-9 is what KeyLayout and ManiaAnims support
+	        if (value == null || value < 1 || value > 9)
+	            return;
+
+	        setKeyCount(value);
+	    };
+	    tab.addComponent(keyCountInput);
 
 	    // CHARACTER SELECTION (DROPDOWNS)
 
@@ -732,9 +864,15 @@ class ChartingState extends MusicBeatState
 	    swapButton.text = "Swap section";
 	    swapButton.onClick = function(_)
 	    {
+	        var k:Int = _song.keyCount;
+
 	        for (note in _song.notes[curSection].sectionNotes)
 	        {
-	            note[1] = (note[1] + 4) % 8;
+	            // hidden notes stay where they are
+	            if (note[1] >= k * 2)
+	                continue;
+
+	            note[1] = (note[1] + k) % (k * 2);
 	        }
 		
 	        updateGrid();
@@ -1252,8 +1390,12 @@ class ChartingState extends MusicBeatState
 		        var daNoteInfo = i[1];
 		        var daStrumTime = i[0];
 		        var daSus = i[2];
+
+		        // lane doesn't exist at the current key count, keep it in the json but don't draw it
+		        if (daNoteInfo < 0 || daNoteInfo >= laneCount())
+			        continue;
 			
-		        var note:Note = new Note(daStrumTime, daNoteInfo % 4);
+		        var note:Note = new Note(daStrumTime, daNoteInfo % _song.keyCount);
 		        note.sustainLength = daSus;
 		        note.setGraphicSize(GRID_SIZE, GRID_SIZE);
 		        note.updateHitbox();
@@ -1313,7 +1455,7 @@ class ChartingState extends MusicBeatState
 
 		for (i in _song.notes[curSection].sectionNotes)
 		{
-			if (i.strumTime == note.strumTime && i.noteData % 4 == note.noteData)
+			if (i[0] == note.strumTime && i[1] == getNoteColumn(note))
 			{
 				curSelectedNote = _song.notes[curSection].sectionNotes[swagNum];
 			}
@@ -1329,7 +1471,7 @@ class ChartingState extends MusicBeatState
 	{
 	    for (i in _song.notes[curSection].sectionNotes.copy())
 	    {
-	        if (i[0] == note.strumTime && i[1] % 4 == note.noteData)
+	        if (i[0] == note.strumTime && i[1] == getNoteColumn(note))
 	        {
 	            if (curSelectedNote == i)
 	                curSelectedNote = null;
@@ -1340,6 +1482,12 @@ class ChartingState extends MusicBeatState
 
 	    updateGrid();
 	    updateNoteUI();
+	}
+
+	/** the actual grid column of a rendered note (note.noteData has the side stripped off) */
+	function getNoteColumn(note:Note):Int
+	{
+	    return Math.floor((note.x - gridBG.x) / GRID_SIZE);
 	}
 
 	function clearSection():Void
@@ -1381,7 +1529,7 @@ class ChartingState extends MusicBeatState
 	    {
 	        _song.notes[curSection].sectionNotes.push([
 	            noteStrum,
-	            (noteData + 4) % 8,
+	            (noteData + _song.keyCount) % laneCount(),
 	            noteSus
 	        ]);
 	    }

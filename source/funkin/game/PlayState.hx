@@ -1240,6 +1240,11 @@ class PlayState extends MusicBeatState
 					throw 'Chart note count exceeded maximum limit of ' + MAX_SONG_NOTES + ' notes. Just stop. Please.';
 				}
 
+				// notes outside the lane range are hidden by the chart editor (it parks them
+				// above keyCount * 2 when you lower the key count), so they must not play
+				if (songNotes[1] >= keyCount * 2)
+					continue;
+
 				var daStrumTime:Float = songNotes[0];
 				var daNoteData:Int = Std.int(songNotes[1] % keyCount);
 				var sustainLength:Float = songNotes[2];

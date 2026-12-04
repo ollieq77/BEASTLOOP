@@ -105,6 +105,11 @@ class Song
 
 		if (swagShit.stage == null || swagShit.stage.length == 0)
     		swagShit.stage = 'stage';
+
+		// charts made before multikey have no keyCount, don't let that turn into 0
+		if (swagShit.keyCount == null || swagShit.keyCount < 1)
+			swagShit.keyCount = 4;
+
 		return swagShit;
 	}
 }
